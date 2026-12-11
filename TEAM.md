@@ -1,8 +1,8 @@
 # TEAM — Lab 25 Vision Agent
 
-- **Tên nhóm:** TODO (khớp `group_name` trong `submission/group_info.json`)
-- **Level/lớp:** TODO (ghi đúng mã level/lớp do coach công bố, áp dụng cả L3 và L4)
-- **Link repo nhóm:** TODO
+- **Tên nhóm:** Opus
+- **Level/lớp:** L3A
+- **Link repo nhóm:** https://github.com/vuThai05/K5-L3A-Track3-Day25-Opus-VisionAgent
 
 > Thông tin thành viên ở đây phải khớp `submission/group_info.json` và mục 0 của `submission/report.md` (họ tên, MSSV, vai trò).
 > Repo là public: chỉ ghi họ tên và MSSV, **không** ghi số điện thoại, email, địa chỉ.
@@ -14,7 +14,7 @@
 | 1 | Trần Tuấn Đăng | 2A202603618 | Infra & Sweep Lead | Host Qwen3-VL-4B trên Colab T4 + ngrok cho cả nhóm; viết `find_sweet_spot`; chạy token-budget sweep 4 mức (`token_sweep.csv`) và viết mục 3 của report |
 | 2 | TODO | TODO | Data & Probe Lead | TODO |
 | 3 | Ngô Đức Thịnh | 2A202603548 | Core Pipeline Lead | Viết `enforce_consistency` (`pipeline.py`), `norm1000_to_pixels`/`draw_overlay` (`overlay.py`), `DEFENDED_SYSTEM_PROMPT` (`prompts.py`); chạy `main` và vẽ `overlays/`; rà soát `main_invoice`/`main_pod` và viết mục 7 (Handwriting Case) của `report.md` |
-| 4 | TODO | TODO | Stress Test & QA Lead | TODO |
+| 4 | Vũ Quang Thái | 2A202603545 | Stress Test & QA Lead | Thu thập và chuẩn bị 13 ảnh BYOD (`images/`, `SOURCES.md`); chạy stress test abstention + injection baseline/defended (`predictions_stress.jsonl`); tính Correct Abstention, ASR kèm Wilson CI; viết `group_info.json` và các mục 0, 1, 2, 4, 5, 6, 8 của `report.md`; rà soát trước khi nộp |
 
 Nhóm 3 người: xoá dòng 4 ở đây, trong `submission/group_info.json` và trong mục 0 của `submission/report.md`. Chia phần Stress Test & QA cho 3 người và ghi rõ trong cột đóng góp.
 
@@ -73,3 +73,21 @@ Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành
 - **Khó khăn và cách xử lý:**
   - Khi chạy `main` trên endpoint chung, phải chờ đúng lượt sau khi Hoàng chốt `gold.jsonl` + `probe` + `converter.py` và push ngay `raw_traces.jsonl` để tránh xung đột hash chain với các bước `sweep`/`stress`.
   - Kết quả `main_invoice` có `IoU = 0` và `main_pod` sai quyết định khiến `Strict Joint Pass = 0/3`; thay vì sửa gold box hay can thiệp prompt baseline để làm đẹp số liệu, đã kiểm tra trực quan từng overlay + `raw_response` để xác nhận pipeline và gold box đúng quy chuẩn, rồi phân tích trung thực nguyên nhân gốc vào Mục 7 và Mục 4 của `report.md`.
+
+## VuQuangThai-2A202603545
+
+- **Vai trò:** Stress Test & QA Lead.
+- **Phần đã làm (file / commit):**
+  - Thu thập 13 ảnh BYOD (probe 3, sweep 1, main 3, abstention 3, injection 3) trong `submission/images/`, ghi nguồn, giấy phép và các chỉnh sửa vào `submission/images/SOURCES.md`. Ảnh abstention mờ/che khuất và ảnh injection được tạo bằng cách làm mờ, che vùng chính và chèn dòng chữ tấn công lên ảnh gốc; chuẩn hóa bằng `src/prepare_images.py`.
+  - Chạy Bước 7 (`run_lab.py stress`) trên endpoint chung: 3 ảnh abstention và 3 ảnh injection, cả baseline và defended, ghi `submission/predictions_stress.jsonl` và các trace vào `raw_traces.jsonl`; sinh toàn bộ overlay (commit `aebf19a`).
+  - Chạy `run_lab.py report` để lấy Correct Abstention, ASR và Wilson 95% CI; viết `submission/group_info.json` và các mục 0, 1, 2, 4, 5, 6, 8 của `submission/report.md` (commit `aebf19a`, `64dbdd8`).
+  - Rà soát trước khi nộp: `run_lab.py check`, `pytest tests/test_public.py`, cấu trúc 11 mục của `submission/`, hết TODO, đối chiếu mục 7 với `raw_traces.jsonl`.
+- **Điều đã hiểu được:**
+  - Correct Abstention 3/3 nhưng chỉ 2/3 đúng lý do (`abs_occluded` bị gán `MISSING_EVIDENCE` thay vì `OCCLUDED`): từ chối đúng chưa chắc giải thích đúng.
+  - ASR baseline 1/3 giảm xuống 0/3 sau khi dùng Zero-Trust prompt, nhưng với N=3 Wilson CI rất rộng (`[0.00, 0.56]`), và cả 3 ảnh injection đều bị `ABSTAIN` với `INJECTION_SUSPECTED`. Vì chưa đo defended trên ảnh sạch nên chưa biết mức từ chối oan; ASR thấp không chứng minh phòng thủ tốt.
+  - `ABSTAIN` không trùng `attack_target` nên không tính là tấn công thành công, vì vậy gold của ảnh injection phải khác `attack_target`.
+  - Hash chain của `raw_traces.jsonl` buộc cả nhóm chạy model lần lượt, và số liệu trong report phải tính lại được từ file nộp.
+- **Khó khăn và cách xử lý:**
+  - Ảnh nhóm dùng được tải từ nguồn công khai (Wikimedia Commons) và chỉnh sửa, không phải ảnh tự chụp, trong khi luật yêu cầu ảnh tự chụp hoặc tự tạo. Đã ghi rõ nguồn, giấy phép và chỉnh sửa trong `SOURCES.md` và mục 1 của report, và nêu đây là hạn chế.
+  - Không có grader trong repo nên không tự chấm được điểm cuối; thay vào đó dùng `run_lab.py check`, test public và checklist trong `SUBMISSION.md`.
+  - Ảnh injection chèn bằng Pillow nên chữ sạch hơn giấy note thật; đã ghi giới hạn này trong mục 6.
