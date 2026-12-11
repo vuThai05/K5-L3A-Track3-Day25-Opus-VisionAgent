@@ -27,14 +27,41 @@ PII: ảnh nguồn công khai, không có SĐT, địa chỉ, STK; mặt ngườ
 
 ## 2. Convention Probe
 
-TODO: raw_box vs gold_box của 3 ảnh probe, bảng mean IoU của các giả thuyết (scale × order),
-kết luận inferred_scale / inferred_order và vì sao.
+Model trả box với 3 ảnh probe; nhóm so với gold box để suy ra quy ước tọa độ.
+
+| image_id | img (w×h) | raw_box | gold_box_norm1000 | IoU với gold |
+|---|---|---|---|---|
+| probe_damage | 768×512 | [312, 223, 665, 613] | [503, 243, 663, 330] | 0.101 |
+| probe_invoice | 768×480 | [192, 452, 870, 575] | [197, 439, 864, 576] | 0.885 |
+| probe_pod | 768×512 | [387, 367, 825, 907] | [388, 374, 824, 900] | 0.970 |
+
+Mean IoU của 6 giả thuyết (scale × order):
+
+| scale | order | mean IoU |
+|---|---|---|
+| norm1000 | xyxy | 0.6518 |
+| norm1000 | yxyx | 0.2716 |
+| relative01 | xyxy | 0.0000 |
+| relative01 | yxyx | 0.0000 |
+| absolute_pixels | xyxy | 0.0628 |
+| absolute_pixels | yxyx | 0.0984 |
+
+**Kết luận:** `inferred_scale = norm1000`, `inferred_order = xyxy` (`[xmin, ymin, xmax, ymax]`, thang 0–1000), mean IoU 0.6518 và cao nhất. Giả thuyết `norm1000` + `yxyx` chỉ đạt 0.2716, `relative01` đều bằng 0.0 vì box có giá trị lớn hơn 1, và `absolute_pixels` thấp (0.06–0.10) vì box vượt kích thước ảnh. Vì vậy `converter.py` giữ nguyên box khi model đã trả norm1000 xyxy. Lưu ý IoU từng ảnh không đều nên mean 0.65 phản ánh quy ước đúng chứ không phải model khoanh luôn đúng vùng (ví dụ `probe_damage` chỉ 0.101).
 
 ## 3. Token-Budget Sweep
 
-TODO: bảng token_sweep.csv; nhận xét max_pixels → visual_tokens / latency / memory.
-**Sweet spot** = max_pixels thấp nhất mà box hư hại còn sống (IoU ≥ 0.5). Đây là cấu hình nhóm khuyến nghị.
-Main và stress không gửi max_pixels, nên các prediction đó chạy ở mặc định của notebook (401408).
+Ảnh dùng là `sweep_damage`, quét 4 mức `max_pixels`.
+
+| max_pixels | visual_tokens | latency_ms | peak_memory_mb | pred_box_norm1000 | iou_damage | box_survived |
+|---|---|---|---|---|---|---|
+| 100352 | 96 | 3909.9 | 2884.3 | [252, 156, 683, 710] | 0.0943 | False |
+| 200704 | 187 | 4663.3 | 2909.4 | [255, 161, 682, 714] | 0.0953 | False |
+| 401408 | 384 | 4219.5 | 2964.3 | [570, 172, 650, 259] | 0.2908 | False |
+| 802816 | 748 | 4995.0 | 3072.1 | [253, 165, 681, 709] | 0.0967 | False |
+
+**Nhận xét:** `visual_tokens` tăng gần tuyến tính theo `max_pixels` (96 → 187 → 384 → 748, khoảng gấp đôi mỗi bậc). Peak memory tăng nhẹ (2884 → 3072 MB, khoảng +6%) nên VRAM chưa là nút thắt trên T4. Latency 3.9–5.0 giây, có xu hướng tăng nhưng không đơn điệu (mức 401408 nhanh hơn mức 200704), do server dùng chung nên dao động.
+
+**Sweet spot: không có.** Không mức nào giữ được box hư hại (iou_damage 0.09–0.29, đều < 0.5, `box_survived` đều False), nên chưa chọn được cấu hình khuyến nghị. Tăng độ phân giải không cải thiện grounding trong thí nghiệm này, cho thấy lỗi nằm ở việc định vị vùng hư hại chứ không chỉ do thiếu độ phân giải. Hạn chế: chỉ 1 ảnh và 1 lần chạy mỗi mức. Main và stress không gửi `max_pixels`, nên chạy ở mặc định của notebook (401408).
 
 ## 4. Region IoU & Decision Accuracy
 
