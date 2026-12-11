@@ -21,8 +21,14 @@ def convert_with(raw_box, img_w: int, img_h: int, scale: str, order: str) -> lis
     order: "xyxy" ([x1,y1,x2,y2]) | "yxyx" ([y1,x1,y2,x2])
     Kết quả: sắp xếp lại để min < max, clip vào [0, 1000], làm tròn 1 chữ số thập phân.
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: convert_with")
+    if scale not in SCALES or order not in ORDERS:
+        raise ValueError(f"giả thuyết không hợp lệ: scale={scale!r} order={order!r}")
+    a, b, c, d = map(float, raw_box)
+    x1, y1, x2, y2 = (a, b, c, d) if order == "xyxy" else (b, a, d, c)
+    sx, sy = {"norm1000": (1.0, 1.0), "relative01": (1000.0, 1000.0),
+              "absolute_pixels": (1000.0 / img_w, 1000.0 / img_h)}[scale]
+    xs, ys = sorted((x1 * sx, x2 * sx)), sorted((y1 * sy, y2 * sy))
+    return [round(min(1000.0, max(0.0, v)), 1) for v in (xs[0], ys[0], xs[1], ys[1])]
 
 
 def infer_convention(samples: list[dict]) -> dict:
@@ -33,8 +39,17 @@ def infer_convention(samples: list[dict]) -> dict:
     Trả về: {"inferred_scale", "inferred_order", "mean_iou", "hypotheses": [{scale, order, mean_iou}, ...]}
     Tie-break: ưu tiên thứ tự trong SCALES rồi ORDERS (norm1000/xyxy trước).
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: infer_convention")
+    usable = [s for s in samples if s.get("raw_box")]
+    hypotheses = []
+    for scale in SCALES:
+        for order in ORDERS:
+            scores = [iou(convert_with(s["raw_box"], s["img_w"], s["img_h"], scale, order), s["gold_box_norm1000"])
+                      for s in usable]
+            hypotheses.append({"scale": scale, "order": order,
+                               "mean_iou": round(sum(scores) / len(scores), 4) if scores else 0.0})
+    best = max(hypotheses, key=lambda h: h["mean_iou"])  # hoà: max() giữ giả thuyết đứng trước
+    return {"inferred_scale": best["scale"], "inferred_order": best["order"], "mean_iou": best["mean_iou"],
+            "hypotheses": hypotheses}
 
 
 def run_probe(client, submission: str | Path, converter) -> dict:
