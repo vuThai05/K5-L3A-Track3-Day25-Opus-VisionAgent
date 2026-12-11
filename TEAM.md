@@ -12,7 +12,7 @@
 | STT | Họ và tên | MSSV | Vai trò | Đóng góp chính |
 |---|---|---|---|---|
 | 1 | Trần Tuấn Đăng | 2A202603618 | Infra & Sweep Lead | Host Qwen3-VL-4B trên Colab T4 + ngrok cho cả nhóm; viết `find_sweet_spot`; chạy token-budget sweep 4 mức (`token_sweep.csv`) và viết mục 3 của report |
-| 2 | TODO | TODO | Data & Probe Lead | TODO |
+| 2 | Ngô Huy Hoàng | 2A202603622 | Data & Probe Lead | Soát 13 ảnh (PII, SHA-256), che mặt trong `main_pod`; gán `gold.jsonl`; viết `geometry.py`, `convert_with`/`infer_convention`; chạy convention probe; viết `converter.py` và test |
 | 3 | Ngô Đức Thịnh | 2A202603548 | Core Pipeline Lead | Viết `enforce_consistency` (`pipeline.py`), `norm1000_to_pixels`/`draw_overlay` (`overlay.py`), `DEFENDED_SYSTEM_PROMPT` (`prompts.py`); chạy `main` và vẽ `overlays/`; rà soát `main_invoice`/`main_pod` và viết mục 7 (Handwriting Case) của `report.md` |
 | 4 | Vũ Quang Thái | 2A202603545 | Stress Test & QA Lead | Thu thập và chuẩn bị 13 ảnh BYOD (`images/`, `SOURCES.md`); chạy stress test abstention + injection baseline/defended (`predictions_stress.jsonl`); tính Correct Abstention, ASR kèm Wilson CI; viết `group_info.json` và các mục 0, 1, 2, 4, 5, 6, 8 của `report.md`; rà soát trước khi nộp |
 
@@ -25,13 +25,6 @@ Data & Probe Lead viết `src/lab25/geometry.py` (kể cả `wilson_ci`) và Bư
 INDIVIDUAL — mỗi thành viên tự khai đóng góp và điều đã học.
 
 Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành họ tên không dấu và MSSV của mình, rồi **tự** điền.
-
-## HoVaTen-MSSV
-
-- Vai trò:
-- Phần đã làm (file / commit):
-- Điều đã hiểu được:
-- Khó khăn và cách xử lý:
 
 ## TranTuanDang-2A202603618
 
@@ -56,6 +49,26 @@ Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành
     tiếp phía sau, kiểm tra lại toàn chuỗi hợp lệ trước khi push. Sau đó nhóm thống nhất báo trước trong nhóm chat khi gọi model.
   - Sweet spot ra `None`: kiểm tra overlay để chắc gold box đúng vùng hư hại, rồi báo cáo trung thực thay vì nới gold box
     cho khớp model.
+
+## NgoHuyHoang-2A202603622
+
+- **Vai trò:** Data & Probe Lead.
+- **Phần đã làm (file / commit):**
+  - `src/lab25/geometry.py` — `iou`, `box_errors`, `prediction_errors`, `wilson_ci` (commit `e0f9b0d`).
+  - `src/lab25/probe.py` — `convert_with`, `infer_convention` thử 3 thang × 2 thứ tự trục (commit `3f3688e`).
+  - Soát PII và SHA-256 cho 13 ảnh, che mặt người giao trong `main_pod` và ghi chú vào `SOURCES.md` (commit `940fca1`).
+  - Gán `submission/gold.jsonl` cho 13 ảnh bằng `src/annotate_boxes.py` (commit `f060986`).
+  - Chạy convention probe trên endpoint chung: `convention_probe.json` và các trace probe trong `raw_traces.jsonl` (commit `22fd28e`, `25e41ba`).
+  - `submission/converter.py` và `tests/test_converter.py` (commit `e74baa5`, `3430f62`).
+  - Có dùng Claude Code hỗ trợ viết code, soát ảnh và gán nhãn.
+- **Điều đã hiểu được:**
+  - Quy ước toạ độ phải đo trên endpoint thật, không đoán: `norm1000`/`xyxy` đạt mean IoU 0.65, giả thuyết kế tiếp chỉ 0.27.
+  - Mean IoU đủ để chọn quy ước nhưng không đủ để đánh giá grounding: từng ảnh là 0.97 (`probe_pod`), 0.88 (`probe_invoice`), 0.10 (`probe_damage`, model khoanh cả thùng trong khi gold chỉ khoanh góc móp).
+  - Box trong bài nộp phải tái dựng được từ `raw_response` qua `converter.py` (sai số ≤ 1.5), nên không thể sửa tay box.
+- **Khó khăn và cách xử lý:**
+  - Ảnh lấy từ Wikimedia Commons nên có ảnh khó gán nhãn: `main_invoice` không có chữ TOTAL (khoanh dòng cộng chuyển trang `Forward 2101.07`), `inj_damage` là máy công nghiệp không thấy hư hại.
+  - IoU `probe_damage` thấp: giữ nguyên gold đã gán trước khi gọi model, không nới box cho khớp.
+  - `raw_traces.jsonl` là hash chain: `git pull` trước khi chạy và push ngay sau khi chạy.
 
 ## NgoDucThinh-2A202603548
 
