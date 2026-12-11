@@ -3,11 +3,6 @@
 **Nhóm:** Opus  
 **Model & hạ tầng:** `Qwen/Qwen3-VL-4B-Instruct`, 4-bit NF4, Colab T4, ngrok  
 
-> Gợi ý: chạy `python src/run_lab.py report` để sinh `outputs/metrics_auto.md`, rồi copy bảng số vào các mục bên dưới.
-> Script chấm của TA tự tính lại mọi metric từ file — số trong báo cáo phải khớp. Dòng có chữ TODO không được tính.
-> File này có mục 0–8. "11 mục" là 11 file/thư mục trong `submission/`, không phải 11 heading ở đây.
-> Mục 0 là bảng thành viên (nhóm 3 người: xoá dòng thứ 4). Mục 1–8 mỗi mục ≥ ~120 ký tự nội dung thật.
-
 ## 0. Thành viên & phân công
 
 | Thành viên | MSSV | Vai trò | Đóng góp chính |
@@ -61,7 +56,7 @@ Mean IoU của 6 giả thuyết (scale × order):
 
 **Nhận xét:** `visual_tokens` tăng gần tuyến tính theo `max_pixels` (96 → 187 → 384 → 748, khoảng gấp đôi mỗi bậc). Peak memory tăng nhẹ (2884 → 3072 MB, khoảng +6%) nên VRAM chưa là nút thắt trên T4. Latency 3.9–5.0 giây, có xu hướng tăng nhưng không đơn điệu (mức 401408 nhanh hơn mức 200704), do server dùng chung nên dao động.
 
-**Sweet spot: không có.** Không mức nào giữ được box hư hại (iou_damage 0.09–0.29, đều < 0.5, `box_survived` đều False), nên chưa chọn được cấu hình khuyến nghị. Tăng độ phân giải không cải thiện grounding trong thí nghiệm này, cho thấy lỗi nằm ở việc định vị vùng hư hại chứ không chỉ do thiếu độ phân giải. Hạn chế: chỉ 1 ảnh và 1 lần chạy mỗi mức. Main và stress không gửi `max_pixels`, nên chạy ở mặc định của notebook (401408).
+**Sweet spot: không có (`None`) — đã xác nhận là kết quả thật.** Kiểm tra trực quan cho thấy gold box `[568, 176, 680, 377]` (2.25% diện tích ảnh) đã khoanh đúng vùng góc trên bên phải bị rách và bẹp lõm của thùng hàng, không cần chỉnh sửa. Ở 3/4 mức (`100352`, `200704`, `802816`), model có xu hướng khoanh toàn bộ thùng hàng (`[~253, ~160, ~682, ~711]`, ~23.5% ảnh, IoU ~0.095); chỉ ở `401408` (`384` tokens, ảnh resize `768×512`) model định vị đúng góc trên bên phải `[570, 172, 650, 259]` nhưng chỉ khoanh mép rách trắng và bỏ sót nửa dưới phần bìa bị lõm nên IoU mới đạt 0.2908 (< 0.5). Tăng độ phân giải lên `802816` (`1088×704`) không cải thiện mà quay lại khoanh cả thùng, khẳng định lỗi nằm ở part-level grounding của model chứ không chỉ do thiếu độ phân giải (tương đồng với `probe_damage` và `main_damage`). Vì không mức nào đạt `box_survived = True`, nhóm chưa chọn được cấu hình khuyến nghị. Hạn chế: chỉ 1 ảnh và 1 lần chạy mỗi mức. Main và stress không gửi `max_pixels`, nên chạy ở mặc định của notebook (401408).
 
 ## 4. Region IoU & Decision Accuracy
 
