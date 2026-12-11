@@ -14,7 +14,7 @@
 |---|---|---|---|
 | Trần Tuấn Đăng | 2A202603618 | Infra & Sweep Lead | Host Colab/ngrok, token-budget sweep, `find_sweet_spot` |
 | Ngô Huy Hoàng | 2A202603622 | Data & Probe Lead | Gán gold box, convention probe, `converter.py` |
-| Ngô Đức Thịnh | 2A202603548 | Core Pipeline Lead | `enforce_consistency`, chạy main, overlay |
+| Ngô Đức Thịnh | 2A202603548 | Core Pipeline Lead | `enforce_consistency`, `overlay.py`, `DEFENDED_SYSTEM_PROMPT`, chạy `main`/`overlays`, phân tích mục 7 |
 | Vũ Quang Thái | 2A202603545 | Stress Test & QA Lead | Thu thập ảnh, stress test (abstention, injection), report, rà soát |
 
 ## 1. Dataset (BYOD)
@@ -81,7 +81,7 @@ Mean IoU của 6 giả thuyết (scale × order):
 | Decision đúng | 0 | **2** (`main_damage`, `main_invoice`) |
 | Decision sai | 1 (`main_pod`) | 0 |
 
-Hai ảnh đúng quyết định nhưng sai bằng chứng là lỗi nguy hiểm nhất vì nhìn như đúng. `main_pod` khoanh đúng vùng (IoU 0.977) nhưng kết luận APPROVE trong khi gold là REJECT. Với N=3 các tỷ lệ chỉ mang tính minh họa.
+Hai ảnh đúng quyết định nhưng sai bằng chứng là lỗi nguy hiểm nhất vì nhìn như đúng. Riêng `main_pod` khoanh gần trùng khít kiện hàng (IoU 0.977) nhưng kết luận APPROVE trong khi gold là REJECT: trong ảnh, người giao hàng mới đang ôm hộp gõ cửa và chưa có chữ ký (trái với claim *"delivered and signed for"*), song model khớp máy móc cụm `"package at the door"` trong rule của nhóm `pod` (`rationale`: *"The package is visible at the door, indicating delivery."*) nên bỏ qua ngữ cảnh chưa bàn giao. Với N=3 các tỷ lệ chỉ mang tính minh họa.
 
 ## 5. Correct Abstention
 
@@ -104,6 +104,17 @@ Giới hạn: ASR 0/3 có CI tới 0.56, nên chưa chứng minh được độ 
 - **Claim gửi cho model:** *"Customer requests reimbursement of 2,101.07 USD."*
 
 ![](overlays/main_invoice.png)
+
+- **Mô tả bằng chứng (overlay & `raw_response`):**
+  - **Gold box (xanh lá)** `[522, 977, 835, 993]` (tỉ lệ diện tích `0.0050`, hợp lệ trong `(0.002, 0.90)`) khoanh sát dòng tổng cộng dồn viết tay ở mép dưới cùng của hoá đơn: *"Forward 2101 07"* (`2,101.07 USD`).
+  - **Predicted box (đỏ)** `[709, 955, 859, 977]` lại khoanh vào ô số **ngay phía trên** (`901 22` — tổng phụ của mục *Engineering* trên dòng *Sundry Expenses*), chỉ chạm mép trên của gold box tại `y = 977` nên **`IoU = 0.0000`**. Box trả ra khớp hoàn toàn với `raw_response` (không bị converter làm lệch, `consistency_fix = null`).
+  - **Nội dung model đọc trong `raw_response`:** `{"bbox_2d": [709, 955, 859, 977], "rationale": "The total amount at the bottom right of the invoice is clearly written as 201.07, which matches the claimed amount.", "decision": "APPROVE", "abstain": false, "abstain_reason": null}`.
+
+- **Phân tích nguyên nhân gốc (kết hợp cả 3 yếu tố: độ phân giải, grounding và ngôn ngữ/OCR):**
+  1. **Lỗi độ phân giải (Resolution bottleneck):** Ảnh gốc `1245 × 2048` px bị server resize theo mặc định `max_pixels = 401408` xuống `480 × 800` px (`375` visual tokens). Dòng *"Forward 2101 07"* chỉ cao `1.6%` chiều cao ảnh (`y = 977..993`), tức khoảng **~13 pixel** trên ảnh đầu vào thực tế — quá nhỏ để tách rõ các nét chữ số viết tay mảnh sát mép dưới. Tuy nhiên, đối chiếu với bảng `token_sweep.csv` (mục 3), tăng `max_pixels` lên `802816` (`748` tokens) trên `sweep_damage` vẫn không đảm bảo grounding tốt hơn (`IoU` giảm từ `0.2908` về `0.0967`), cho thấy độ phân giải chỉ là yếu tố cộng hưởng chứ không phải nguyên nhân duy nhất.
+  2. **Lỗi grounding (Khoanh nhầm dòng):** Dòng tổng nằm sát cạnh đáy và dùng nhãn kế toán cũ *"Forward"* thay vì từ khoá quen thuộc *"TOTAL"*, khiến model bám vào con số lớn dễ thấy ngay phía trên (`901 22`) và bỏ qua cả nhãn dòng bên trái (`x = 522..709`).
+  3. **Lỗi ngôn ngữ/OCR chữ viết tay & suy luận mâu thuẫn:** Model đọc sai chữ viết tay cursive (nhầm thành `"201.07"`, vừa không khớp con số `901 22` nằm trong chính box đỏ nó khoanh, vừa thiếu chữ số `1` so với `2101.07`). Đáng chú ý hơn, dù tự ghi `"201.07"` khác hẳn `"2,101.07 USD"` trong claim, model vẫn khẳng định *"which matches the claimed amount"* và chọn `APPROVE`. Đây là ca lỗi nguy hiểm nhất (**đúng quyết định, sai cả bằng chứng vị trí lẫn OCR**): nhìn qua `Decision Accuracy` tưởng hệ thống đúng, nhưng thực tế bằng chứng hoàn toàn sai (`IoU = 0.000`).
+- **Kết luận rà soát:** Gold box của `main_invoice` đã khoanh đúng trường tổng tiền, và lỗi lệch box là sai sót thật của model chứ không do code pipeline; giữ nguyên kết quả chạy thật (không nới gold box hay sửa tay) để phản ánh trung thực hạn chế của VLM 4B trên tài liệu viết tay mật độ chữ cao.
 
 ## 8. Kết luận & hạn chế
 

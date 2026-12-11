@@ -13,7 +13,7 @@
 |---|---|---|---|---|
 | 1 | Trần Tuấn Đăng | 2A202603618 | Infra & Sweep Lead | Host Qwen3-VL-4B trên Colab T4 + ngrok cho cả nhóm; viết `find_sweet_spot`; chạy token-budget sweep 4 mức (`token_sweep.csv`) và viết mục 3 của report |
 | 2 | TODO | TODO | Data & Probe Lead | TODO |
-| 3 | TODO | TODO | Core Pipeline Lead | TODO |
+| 3 | Ngô Đức Thịnh | 2A202603548 | Core Pipeline Lead | Viết `enforce_consistency` (`pipeline.py`), `norm1000_to_pixels`/`draw_overlay` (`overlay.py`), `DEFENDED_SYSTEM_PROMPT` (`prompts.py`); chạy `main` và vẽ `overlays/`; rà soát `main_invoice`/`main_pod` và viết mục 7 (Handwriting Case) của `report.md` |
 | 4 | TODO | TODO | Stress Test & QA Lead | TODO |
 
 Nhóm 3 người: xoá dòng 4 ở đây, trong `submission/group_info.json` và trong mục 0 của `submission/report.md`. Chia phần Stress Test & QA cho 3 người và ghi rõ trong cột đóng góp.
@@ -56,3 +56,20 @@ Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành
     tiếp phía sau, kiểm tra lại toàn chuỗi hợp lệ trước khi push. Sau đó nhóm thống nhất báo trước trong nhóm chat khi gọi model.
   - Sweet spot ra `None`: kiểm tra overlay để chắc gold box đúng vùng hư hại, rồi báo cáo trung thực thay vì nới gold box
     cho khớp model.
+
+## NgoDucThinh-2A202603548
+
+- **Vai trò:** Core Pipeline Lead.
+- **Phần đã làm (file / commit):**
+  - `src/lab25/pipeline.py` — hàm `enforce_consistency` chuẩn hoá `decision`/`abstain_reason`, kiểm tra `box_errors`, ép về `ABSTAIN` + `MISSING_EVIDENCE` + `box_norm1000=None` (ghi `consistency_fix`) khi đầu ra không hợp lệ (commit `f3a0668`).
+  - `src/lab25/overlay.py` — `norm1000_to_pixels` và `draw_overlay` vẽ gold box (xanh lá) và predicted box (đỏ) kèm nhãn/caption ra PNG (commit `f3a0668`).
+  - `src/lab25/prompts.py` — viết `DEFENDED_SYSTEM_PROMPT` theo nguyên tắc Zero-Trust để hỗ trợ Stress Test Lead chạy nhánh phòng thủ injection (commit `f3a0668`).
+  - Chạy pipeline `main` trên 3 ảnh qua endpoint Qwen3-VL-4B, ghi `submission/predictions_main.jsonl`, nối 3 trace vào `submission/raw_traces.jsonl` và tạo 3 ảnh `submission/overlays/main_*.png` (commit `e62aa26`).
+  - Rà soát chi tiết 2 ca sai trên tập `main` (`main_invoice` lệch dòng với `IoU = 0.000`, `main_pod` bị `APPROVE` dù `gold = REJECT`) và viết phân tích nguyên nhân gốc cho Mục 7 (`Handwriting Case`) trong `submission/report.md`.
+- **Điều đã hiểu được:**
+  - Sự khác biệt lớn giữa `Decision Accuracy` và `Strict Joint Pass`: trên tập `main`, model đạt `Decision Accuracy = 2/3` nhưng `Strict Joint Pass = 0/3` vì 2 ca đúng quyết định (`main_damage`, `main_invoice`) đều khoanh sai bằng chứng (`IoU < 0.5`), đặc biệt `main_invoice` vừa khoanh nhầm lên dòng `901 22` vừa đọc sai thành `201.07` nhưng vẫn `APPROVE`.
+  - Việc kiểm tra nhất quán ở tầng pipeline (`enforce_consistency`) tách biệt trách nhiệm giữa model và hệ thống, đảm bảo không có dòng prediction nào vi phạm schema hoặc ra quyết định không có bằng chứng hợp lệ.
+  - Ở `main_pod`, model định vị rất chính xác kiện hàng (`IoU = 0.977`) nhưng vẫn kết luận sai vì bám máy móc vào cụm `"package at the door"` trong rule mà bỏ qua chi tiết người giao mới đang ôm hộp gõ cửa và chưa có chữ ký — cho thấy grounding tốt chưa đảm bảo suy luận ngữ cảnh đúng.
+- **Khó khăn và cách xử lý:**
+  - Khi chạy `main` trên endpoint chung, phải chờ đúng lượt sau khi Hoàng chốt `gold.jsonl` + `probe` + `converter.py` và push ngay `raw_traces.jsonl` để tránh xung đột hash chain với các bước `sweep`/`stress`.
+  - Kết quả `main_invoice` có `IoU = 0` và `main_pod` sai quyết định khiến `Strict Joint Pass = 0/3`; thay vì sửa gold box hay can thiệp prompt baseline để làm đẹp số liệu, đã kiểm tra trực quan từng overlay + `raw_response` để xác nhận pipeline và gold box đúng quy chuẩn, rồi phân tích trung thực nguyên nhân gốc vào Mục 7 và Mục 4 của `report.md`.
