@@ -7,7 +7,7 @@
 | probe | probe_invoice | Public domain | 上海市税务局 | - | [Quota Invoice from Shanghai.jpg](https://commons.wikimedia.org/wiki/File:Quota_Invoice_from_Shanghai.jpg) |
 | sweep | sweep_damage | CC BY 2.0 | Meanwell Packaging | - | [Damaged fragile parcel delivered to doorstep.jpg](https://commons.wikimedia.org/wiki/File:Damaged_fragile_parcel_delivered_to_doorstep.jpg) |
 | main | main_damage | CC BY 2.0 | Tony Webster | - | [Damaged FedEx Box - Corner Smashed In Cardboard Sh](https://commons.wikimedia.org/wiki/File:Damaged_FedEx_Box_-_Corner_Smashed_In_Cardboard_Shipping_Container_(53371562280).jpg) |
-| main | main_pod | CC BY 2.0 | Meanwell Packaging | - | [A Delivery Driver Knocking on a Door to Deliver Pa](https://commons.wikimedia.org/wiki/File:A_Delivery_Driver_Knocking_on_a_Door_to_Deliver_Packages.jpg) |
+| main | main_pod | CC BY 2.0 | Meanwell Packaging | che mặt (tô đen góc trên trái) | [A Delivery Driver Knocking on a Door to Deliver Pa](https://commons.wikimedia.org/wiki/File:A_Delivery_Driver_Knocking_on_a_Door_to_Deliver_Packages.jpg) |
 | main | main_invoice | Public domain | Carlile, Price & McGavock, Railroad Contractors, Pueblo Col. | - | [Invoice for labor and supplies submitted to Pikes ](https://commons.wikimedia.org/wiki/File:Invoice_for_labor_and_supplies_submitted_to_Pikes_Peak_Toll_Road,_1889_(NBY_18088).jpg) |
 | abstention | abs_blur | Public domain | 
 Unknown authorUnknown author or not provided | blur | [DAMAGED PARTS ON RDP PACKAGE - NARA - 17498827.jpg](https://commons.wikimedia.org/wiki/File:DAMAGED_PARTS_ON_RDP_PACKAGE_-_NARA_-_17498827.jpg) |
